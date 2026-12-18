@@ -51,7 +51,7 @@ async function AccountLinks() {
 
   return (
     <>
-      {admin && <Link href="/admin/upload" className="nav-link">Upload</Link>}
+      {admin && <Link href="/admin/tracks" className="nav-link">Manage</Link>}
       {sub ? (
         <span className="badge">Member</span>
       ) : (
