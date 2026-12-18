@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/utils/supabase/client';
-import { prepareUpload, saveContent } from './actions';
+import { prepareCover, prepareUpload, saveContent } from './actions';
 
 const MAX_MB = 50;
+const MAX_ART_MB = 5;
 
 export default function UploadForm() {
   const [busy, setBusy] = useState(false);
@@ -19,6 +20,9 @@ export default function UploadForm() {
     const file = fd.get('file') as File | null;
     if (!file || file.size === 0) return setMessage('Choose a file');
     if (file.size > MAX_MB * 1024 * 1024) return setMessage(`File is over ${MAX_MB} MB`);
+    const art = fd.get('cover') as File | null;
+    const hasArt = !!art && art.size > 0;
+    if (hasArt && art.size > MAX_ART_MB * 1024 * 1024) return setMessage(`Art is over ${MAX_ART_MB} MB`);
 
     setBusy(true);
     setSavedId(null);
@@ -39,6 +43,24 @@ export default function UploadForm() {
       return setMessage(upErr.message);
     }
 
+    let coverPath: string | null = null;
+    if (hasArt) {
+      setMessage('Uploading art…');
+      const prepArt = await prepareCover(art.name, art.type);
+      if ('error' in prepArt) {
+        setBusy(false);
+        return setMessage(prepArt.error);
+      }
+      const { error: artErr } = await supabase.storage
+        .from('covers')
+        .uploadToSignedUrl(prepArt.path, prepArt.token, art, { contentType: art.type });
+      if (artErr) {
+        setBusy(false);
+        return setMessage(artErr.message);
+      }
+      coverPath = prepArt.path;
+    }
+
     setMessage('Saving…');
     const saved = await saveContent({
       title: String(fd.get('title') ?? ''),
@@ -47,6 +69,7 @@ export default function UploadForm() {
       isSample: fd.get('is_sample') === 'on',
       publish: fd.get('publish') === 'on',
       path: prep.path,
+      coverPath,
     });
     setBusy(false);
     if ('error' in saved) return setMessage(saved.error);
@@ -60,7 +83,10 @@ export default function UploadForm() {
     <form onSubmit={onSubmit} style={{ display: 'grid', gap: 12 }}>
       <input name="title" placeholder="Title" required />
       <textarea name="description" placeholder="Description" rows={3} />
-      <input name="file" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" required />
+      <label htmlFor="file">Audio (MP3 or M4A)</label>
+      <input id="file" name="file" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" required />
+      <label htmlFor="cover">Album art (optional, square JPG, PNG or WebP)</label>
+      <input id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
       <label>
         <input type="checkbox" name="is_free" /> Free (anyone with an account)
       </label>

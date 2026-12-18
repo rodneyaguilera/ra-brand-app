@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
-import { createAdminClient } from '@/utils/supabase/admin';
+import TrackCard from './components/track-card';
+import { coverUrl } from './components/cover-url';
 import { site } from './site-config';
 
 export default function Home() {
@@ -77,7 +78,23 @@ export default function Home() {
   );
 }
 
-type Track = { id: string; title: string; is_free: boolean };
+type Row = {
+  id: string | number;
+  title: string;
+  is_free: boolean;
+  is_sample: boolean;
+  cover_path: string | null;
+};
+
+function toCard(r: Row) {
+  return {
+    id: String(r.id),
+    title: r.title,
+    is_free: r.is_free,
+    is_sample: r.is_sample,
+    cover_url: coverUrl(r.cover_path),
+  };
+}
 
 async function LatestTracks() {
   await connection();
@@ -86,7 +103,7 @@ async function LatestTracks() {
   // paid tracks too for active subscribers.
   const { data: tracks } = await supabase
     .from('content')
-    .select('id, title, is_free, created_at')
+    .select('id, title, is_free, is_sample, cover_path')
     .eq('media_type', 'audio')
     .eq('published', true)
     .eq('is_sample', false)
@@ -99,16 +116,8 @@ async function LatestTracks() {
 
   return (
     <div className="track-grid">
-      {(tracks as Track[]).map((t) => (
-        <Link key={t.id} href={`/listen/${t.id}`} className="track-card">
-          <div className="track-art" aria-hidden>♪</div>
-          <div>
-            <div className="track-title">{t.title}</div>
-            <div className="track-meta">
-              {t.is_free ? 'Free' : <span className="badge">Members</span>}
-            </div>
-          </div>
-        </Link>
+      {(tracks as Row[]).map((t) => (
+        <TrackCard key={t.id} track={toCard(t)} />
       ))}
     </div>
   );
@@ -121,7 +130,7 @@ async function Samples() {
   const supabase = await createClient();
   const { data: samples } = await supabase
     .from('content')
-    .select('id, title, storage_path')
+    .select('id, title, is_free, is_sample, cover_path')
     .eq('media_type', 'audio')
     .eq('published', true)
     .eq('is_free', true)
@@ -133,23 +142,10 @@ async function Samples() {
     return <div className="empty">Samples are coming soon.</div>;
   }
 
-  // The bucket is private, so each sample gets a link that works for 2 hours.
-  const db = createAdminClient();
-  const players = await Promise.all(
-    (samples as { id: string; title: string; storage_path: string | null }[]).map(async (s) => {
-      if (!s.storage_path) return null;
-      const { data } = await db.storage.from('audio').createSignedUrl(s.storage_path, 60 * 60 * 2);
-      return data ? { id: s.id, title: s.title, url: data.signedUrl } : null;
-    }),
-  );
-
   return (
-    <div className="sample-list">
-      {players.filter((p) => p !== null).map((p) => (
-        <div key={p.id} className="sample">
-          <div className="track-title">{p.title}</div>
-          <audio controls preload="none" src={p.url} />
-        </div>
+    <div className="track-grid">
+      {(samples as Row[]).map((t) => (
+        <TrackCard key={t.id} track={toCard(t)} />
       ))}
     </div>
   );

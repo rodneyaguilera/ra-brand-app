@@ -131,10 +131,25 @@ audio { width: 100%; margin: 16px 0; border-radius: 999px; }
 }
 .track-card:hover { background: var(--surface-2); transform: translateY(-2px); }
 .track-art {
-  aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center;
-  background: linear-gradient(135deg, #ff5a36, #7b2ff7);
-  font-size: 2.5rem;
+  position: relative; aspect-ratio: 1; width: 100%; padding: 0; border: 0; cursor: pointer;
+  border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  background: linear-gradient(135deg, #ff5a36, #7b2ff7); color: #fff;
 }
+.track-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.art-fallback { font-size: 2.5rem; }
+.play-btn {
+  position: absolute; right: 10px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 1rem;
+  background: var(--accent); color: var(--accent-text); box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  opacity: 0; transform: translateY(6px); transition: opacity 0.15s, transform 0.15s;
+}
+.track-card:hover .play-btn, .track-card.is-playing .play-btn, .track-art:focus-visible .play-btn {
+  opacity: 1; transform: none;
+}
+@media (hover: none) { .play-btn { opacity: 1; transform: none; } }
+.track-card.is-playing { border-color: var(--accent); }
+.progress { margin-top: 10px; height: 4px; border-radius: 999px; background: var(--surface-2); cursor: pointer; }
+.progress div { height: 100%; border-radius: 999px; background: var(--accent); }
 .track-title { font-weight: 700; }
 .track-meta { font-size: 0.85rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 
@@ -152,14 +167,6 @@ audio { width: 100%; margin: 16px 0; border-radius: 999px; }
 .plan.featured { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .plan ul { padding-left: 18px; margin: 8px 0 20px; color: var(--muted); flex: 1; }
 .plan .price { font-size: 2rem; font-weight: 800; }
-
-/* ---------- Samples ---------- */
-.sample-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.sample {
-  padding: 16px 18px; border-radius: var(--radius);
-  background: var(--surface); border: 1px solid var(--border);
-}
-.sample audio { margin: 10px 0 0; height: 40px; }
 
 /* ---------- Footer ---------- */
 .site-footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 0.9rem; }

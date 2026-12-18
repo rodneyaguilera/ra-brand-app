@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { coverUrl } from '@/app/components/cover-url';
 
 export default function ListenPage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -21,7 +22,7 @@ async function Track({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
   const { data: item } = await supabase
     .from('content')
-    .select('title, description, storage_path')
+    .select('title, description, storage_path, cover_path')
     .eq('id', id)
     .eq('media_type', 'audio')
     .maybeSingle();
@@ -37,6 +38,14 @@ async function Track({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
+      {item.cover_path && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={coverUrl(item.cover_path)!}
+          alt=""
+          style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 14, marginBottom: 20 }}
+        />
+      )}
       <h1>{item.title}</h1>
       <audio controls preload="none" src={signed.signedUrl} style={{ width: '100%' }} />
       {item.description && <p>{item.description}</p>}
