@@ -1,69 +1,156 @@
-import Image from "next/image";
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { connection } from 'next/server';
+import { createClient } from '@/utils/supabase/server';
+import { createAdminClient } from '@/utils/supabase/admin';
+import { site } from './site-config';
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main>
+      <section className="hero">
+        <div className="container">
+          <h1>{site.tagline}</h1>
+          <p className="muted">{site.description}</p>
+          <div className="hero-actions">
+            <Link href="#samples" className="btn btn-lg">Start listening</Link>
+            <Link href="/subscribe" className="btn btn-secondary btn-lg">Subscribe</Link>
+          </div>
+          <small>
+            Already a member? <Link href="/login">Log in</Link>
+          </small>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      <section id="samples" className="section">
+        <div className="container">
+          <div className="section-head">
+            <h2>Samples</h2>
+            <span className="muted">No account needed</span>
+          </div>
+          <Suspense fallback={<p className="muted">Loading samples…</p>}>
+            <Samples />
+          </Suspense>
         </div>
-      </main>
+      </section>
+
+      <section id="tracks" className="section">
+        <div className="container">
+          <div className="section-head">
+            <h2>Latest tracks</h2>
+          </div>
+          <Suspense fallback={<p className="muted">Loading tracks…</p>}>
+            <LatestTracks />
+          </Suspense>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container">
+          <div className="section-head">
+            <h2>Membership</h2>
+          </div>
+          <div className="plans">
+            <div className="plan">
+              <h3>Free</h3>
+              <div className="price">$0</div>
+              <ul>
+                <li>Free songs and remixes</li>
+                <li>New free drops</li>
+              </ul>
+              <Link href="/login" className="btn btn-secondary">Create free account</Link>
+            </div>
+            <div className="plan featured">
+              <h3>Member</h3>
+              <div className="price">Coming soon</div>
+              <ul>
+                <li>Every track, including exclusives</li>
+                <li>Early access to new releases</li>
+                <li>Members-only edits and videos</li>
+              </ul>
+              <Link href="/subscribe" className="btn">Subscribe</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+type Track = { id: string; title: string; is_free: boolean };
+
+async function LatestTracks() {
+  await connection();
+  const supabase = await createClient();
+  // RLS returns only what this visitor may play: free tracks for everyone,
+  // paid tracks too for active subscribers.
+  const { data: tracks } = await supabase
+    .from('content')
+    .select('id, title, is_free, created_at')
+    .eq('media_type', 'audio')
+    .eq('published', true)
+    .eq('is_sample', false)
+    .order('created_at', { ascending: false })
+    .limit(12);
+
+  if (!tracks?.length) {
+    return <div className="empty">New music is on the way.</div>;
+  }
+
+  return (
+    <div className="track-grid">
+      {(tracks as Track[]).map((t) => (
+        <Link key={t.id} href={`/listen/${t.id}`} className="track-card">
+          <div className="track-art" aria-hidden>♪</div>
+          <div>
+            <div className="track-title">{t.title}</div>
+            <div className="track-meta">
+              {t.is_free ? 'Free' : <span className="badge">Members</span>}
+            </div>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+// Samples play right on the home page, so visitors can hear the music
+// before they sign up. Mark a track as a sample on the upload page.
+async function Samples() {
+  await connection();
+  const supabase = await createClient();
+  const { data: samples } = await supabase
+    .from('content')
+    .select('id, title, storage_path')
+    .eq('media_type', 'audio')
+    .eq('published', true)
+    .eq('is_free', true)
+    .eq('is_sample', true)
+    .order('created_at', { ascending: false })
+    .limit(6);
+
+  if (!samples?.length) {
+    return <div className="empty">Samples are coming soon.</div>;
+  }
+
+  // The bucket is private, so each sample gets a link that works for 2 hours.
+  const db = createAdminClient();
+  const players = await Promise.all(
+    (samples as { id: string; title: string; storage_path: string | null }[]).map(async (s) => {
+      if (!s.storage_path) return null;
+      const { data } = await db.storage.from('audio').createSignedUrl(s.storage_path, 60 * 60 * 2);
+      return data ? { id: s.id, title: s.title, url: data.signedUrl } : null;
+    }),
+  );
+
+  return (
+    <div className="sample-list">
+      {players.filter((p) => p !== null).map((p) => (
+        <div key={p.id} className="sample">
+          <div className="track-title">{p.title}</div>
+          <audio controls preload="none" src={p.url} />
+        </div>
+      ))}
     </div>
   );
 }

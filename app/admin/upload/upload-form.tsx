@@ -44,6 +44,7 @@ export default function UploadForm() {
       title: String(fd.get('title') ?? ''),
       description: String(fd.get('description') ?? ''),
       isFree: fd.get('is_free') === 'on',
+      isSample: fd.get('is_sample') === 'on',
       publish: fd.get('publish') === 'on',
       path: prep.path,
     });
@@ -61,7 +62,10 @@ export default function UploadForm() {
       <textarea name="description" placeholder="Description" rows={3} />
       <input name="file" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" required />
       <label>
-        <input type="checkbox" name="is_free" /> Free (anyone can listen)
+        <input type="checkbox" name="is_free" /> Free (anyone with an account)
+      </label>
+      <label>
+        <input type="checkbox" name="is_sample" /> Sample (plays on the home page, no login needed)
       </label>
       <label>
         <input type="checkbox" name="publish" defaultChecked /> Publish now

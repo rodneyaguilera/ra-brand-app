@@ -1,12 +1,33 @@
-import { login, signup } from './actions'
+import { Suspense } from 'react';
+import { login, signup } from './actions';
 
-export default function LoginPage() {
+export const metadata = { title: 'Log in' };
+
+export default function LoginPage({ searchParams }: PageProps<'/login'>) {
   return (
-    <form className="flex flex-col gap-3 max-w-sm mx-auto mt-20">
-      <input name="email" type="email" placeholder="Email" required className="border p-2 rounded" />
-      <input name="password" type="password" placeholder="Password" required className="border p-2 rounded" />
-      <button formAction={login} className="bg-black text-white p-2 rounded">Log in</button>
-      <button formAction={signup} className="border p-2 rounded">Sign up</button>
-    </form>
-  )
+    <main className="container">
+      <div className="card-narrow">
+        <h2>Log in or join</h2>
+        <p className="muted">One account for free tracks and memberships.</p>
+        <Suspense fallback={null}>
+          <Notice searchParams={searchParams} />
+        </Suspense>
+        <form>
+          <label htmlFor="email">Email</label>
+          <input id="email" name="email" type="email" autoComplete="email" required />
+          <label htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" autoComplete="current-password" required />
+          <button formAction={login}>Log in</button>
+          <button formAction={signup}>Create account</button>
+        </form>
+      </div>
+    </main>
+  );
+}
+
+async function Notice({ searchParams }: { searchParams: PageProps<'/login'>['searchParams'] }) {
+  const params = await searchParams;
+  if (params.check) return <p className="notice">Check your email to confirm your account, then log in.</p>;
+  if (params.error) return <p className="notice error">That didn&apos;t work. Check your email and password and try again.</p>;
+  return null;
 }

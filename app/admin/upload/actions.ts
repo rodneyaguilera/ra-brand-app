@@ -27,6 +27,7 @@ export async function saveContent(input: {
   title: string;
   description: string;
   isFree: boolean;
+  isSample: boolean;
   publish: boolean;
   path: string;
 }): Promise<SaveResult> {
@@ -40,7 +41,9 @@ export async function saveContent(input: {
       title: input.title.trim(),
       description: input.description.trim(),
       media_type: 'audio',
-      is_free: input.isFree,
+      // A sample plays without login, so it is always free.
+      is_free: input.isFree || input.isSample,
+      is_sample: input.isSample,
       published: input.publish,
       storage_path: input.path,
     })
