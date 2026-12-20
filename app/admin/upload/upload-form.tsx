@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/utils/supabase/client';
 import { prepareCover, prepareUpload, saveContent } from './actions';
+import { readEmbeddedArt } from './embedded-art';
 
 const MAX_MB = 50;
 const MAX_ART_MB = 5;
@@ -15,6 +16,10 @@ type Item = {
   status: 'ready' | 'uploading' | 'saved' | 'error';
   note?: string;
   id?: string;
+  // Cover art found inside the audio file, if any.
+  art?: File | null;
+  artUrl?: string;
+  artChecked?: boolean;
 };
 
 // "01 - My_Song (Remix).mp3" -> "My Song (Remix)"
@@ -31,6 +36,20 @@ export default function UploadForm() {
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [manualArtUrl, setManualArtUrl] = useState<string | null>(null);
+
+  // Preview links made with URL.createObjectURL, freed when no longer shown.
+  const previewUrls = useRef<string[]>([]);
+  function preview(file: Blob) {
+    const url = URL.createObjectURL(file);
+    previewUrls.current.push(url);
+    return url;
+  }
+  function freePreviews() {
+    previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrls.current = [];
+  }
+  useEffect(() => freePreviews, []);
 
   function update(key: string, changes: Partial<Item>) {
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...changes } : it)));
@@ -39,15 +58,32 @@ export default function UploadForm() {
   function onPickFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     setMessage('');
-    setItems(
-      files.map((file, i) => ({
-        key: `${i}-${file.name}-${file.size}`,
-        file,
-        title: titleFromFileName(file.name),
-        status: file.size > MAX_MB * 1024 * 1024 ? 'error' : 'ready',
-        note: file.size > MAX_MB * 1024 * 1024 ? `Over ${MAX_MB} MB, will be skipped` : undefined,
-      })),
-    );
+    setItems((prev) => {
+      prev.forEach((it) => it.artUrl && URL.revokeObjectURL(it.artUrl));
+      return [];
+    });
+    const next: Item[] = files.map((file, i) => ({
+      key: `${Date.now()}-${i}-${file.name}-${file.size}`,
+      file,
+      title: titleFromFileName(file.name),
+      status: file.size > MAX_MB * 1024 * 1024 ? 'error' : 'ready',
+      note: file.size > MAX_MB * 1024 * 1024 ? `Over ${MAX_MB} MB, will be skipped` : undefined,
+    }));
+    setItems(next);
+
+    // Look for art embedded in each file, in the browser.
+    for (const it of next) {
+      readEmbeddedArt(it.file).then((art) => {
+        const usable = art && art.size <= MAX_ART_MB * 1024 * 1024 ? art : null;
+        update(it.key, { art: usable, artUrl: usable ? URL.createObjectURL(usable) : undefined, artChecked: true });
+      });
+    }
+  }
+
+  function onPickArt(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (manualArtUrl) URL.revokeObjectURL(manualArtUrl);
+    setManualArtUrl(file && file.size > 0 ? preview(file) : null);
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -91,15 +127,17 @@ export default function UploadForm() {
         continue;
       }
 
+      // Picked art wins; otherwise use the art embedded in the file.
       // Each track gets its own copy of the art, so editing one track's art
       // later never removes the art from the others.
+      const cover = hasArt ? art : (it.art ?? null);
       let coverPath: string | null = null;
-      if (hasArt) {
-        const prepArt = await prepareCover(art.name, art.type);
+      if (cover) {
+        const prepArt = await prepareCover(cover.name, cover.type);
         if (!('error' in prepArt)) {
           const { error: artErr } = await supabase.storage
             .from('covers')
-            .uploadToSignedUrl(prepArt.path, prepArt.token, art, { contentType: art.type });
+            .uploadToSignedUrl(prepArt.path, prepArt.token, cover, { contentType: cover.type });
           if (!artErr) coverPath = prepArt.path;
         }
       }
@@ -113,7 +151,7 @@ export default function UploadForm() {
       update(it.key, {
         status: 'saved',
         id: saved.id,
-        note: hasArt && !coverPath ? 'Saved, but the art failed. Add it on the edit page.' : 'Saved',
+        note: cover && !coverPath ? 'Saved, but the art failed. Add it on the edit page.' : 'Saved',
       });
     }
 
@@ -122,7 +160,12 @@ export default function UploadForm() {
   }
 
   function startOver() {
-    setItems([]);
+    setItems((prev) => {
+      prev.forEach((it) => it.artUrl && URL.revokeObjectURL(it.artUrl));
+      return [];
+    });
+    freePreviews();
+    setManualArtUrl(null);
     setMessage('');
     (document.getElementById('upload-form') as HTMLFormElement | null)?.reset();
   }
@@ -143,9 +186,24 @@ export default function UploadForm() {
 
       {items.length > 0 && (
         <div style={{ display: 'grid', gap: 8 }}>
-          <p className="muted">Titles come from the file names. Change any before uploading.</p>
-          {items.map((it) => (
-            <div key={it.key} style={{ display: 'grid', gap: 4 }}>
+          <p className="muted">
+            Titles come from the file names, and art comes from the art inside each file. Change any title before
+            uploading. Art you pick below replaces the file&apos;s art.
+          </p>
+          {items.map((it) => {
+            const thumb = manualArtUrl ?? it.artUrl;
+            return (
+            <div key={it.key} style={{ display: 'grid', gridTemplateColumns: '48px 1fr', gap: 8, alignItems: 'center' }}>
+              <div
+                style={{ width: 48, height: 48, borderRadius: 4, overflow: 'hidden', background: 'rgba(255,255,255,0.08)' }}
+                title={manualArtUrl ? 'Picked art' : it.artUrl ? 'Art from the file' : 'No art'}
+              >
+                {thumb && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                )}
+              </div>
+              <div style={{ display: 'grid', gap: 4 }}>
               <input
                 value={it.title}
                 onChange={(e) => update(it.key, { title: e.target.value })}
@@ -154,6 +212,7 @@ export default function UploadForm() {
               />
               <small className="muted">
                 {it.file.name}
+                {!manualArtUrl && it.artChecked && !it.art ? ' · No art in file' : ''}
                 {it.note ? ` · ${it.note}` : ''}
                 {it.id && (
                   <>
@@ -162,14 +221,18 @@ export default function UploadForm() {
                   </>
                 )}
               </small>
+              </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       <textarea name="description" placeholder="Description (optional, used for every track)" rows={3} />
-      <label htmlFor="cover">Album art (optional, used for every track, square JPG, PNG or WebP)</label>
-      <input id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
+      <label htmlFor="cover">
+        Album art (optional, replaces the art inside the files and is used for every track, square JPG, PNG or WebP)
+      </label>
+      <input id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={onPickArt} />
       <label>
         <input type="checkbox" name="is_free" /> Free (anyone with an account)
       </label>
