@@ -70,6 +70,17 @@ main { flex: 1; }
 }
 @media (max-width: 560px) { .hide-sm { display: none; } }
 
+/* ---------- Social icons (header and footer) ---------- */
+.social-links { display: flex; align-items: center; gap: 2px; }
+.social-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 999px; color: var(--muted);
+  transition: color 0.15s, background 0.15s;
+}
+.social-link:hover { color: var(--accent); background: var(--accent-soft); }
+.site-header .social-links { margin-right: 4px; }
+.site-footer .social-links { margin: -8px 0; }
+
 /* ---------- Buttons ---------- */
 .btn, button[type="submit"], form button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;

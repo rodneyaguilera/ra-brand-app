@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { isAdmin } from '@/utils/admin';
 import { site } from '../site-config';
+import SocialLinks from './social-links';
 
 export default function SiteHeader() {
   return (
@@ -13,6 +14,7 @@ export default function SiteHeader() {
           {site.name}<span>.</span>
         </Link>
         <nav className="nav">
+          <SocialLinks />
           <Link href="/#tracks" className="nav-link hide-sm">Music</Link>
           {/* The logged-in part reads cookies, so it loads separately. */}
           <Suspense fallback={null}>

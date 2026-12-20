@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import SiteHeader from './components/site-header';
+import SocialLinks from './components/social-links';
 import { site } from './site-config';
 import './globals.css';
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="container">
             <span>© {site.name}</span>
             <span>{site.tagline}</span>
+            <SocialLinks />
           </div>
         </footer>
       </body>
