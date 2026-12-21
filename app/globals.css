@@ -210,3 +210,9 @@ audio { width: 100%; margin: 16px 0; border-radius: 999px; }
 .edit-form .track-art { width: 200px; cursor: default; }
 .check { display: flex; align-items: center; gap: 10px; font-weight: 500; }
 @media (max-width: 560px) { .admin-row .muted { display: none; } }
+
+/* Delete button on the edit page */
+.danger-zone { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); display: grid; gap: 8px; justify-items: start; }
+.danger-zone p { margin: 0; }
+form button.danger { background: transparent; color: #e5484d; border: 1px solid #e5484d; }
+form button.danger:hover { background: rgba(229, 72, 77, 0.12); }

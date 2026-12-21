@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { prepareCover } from '../../upload/actions';
-import { updateContent } from '../actions';
+import { deleteContent, updateContent } from '../actions';
 
 const MAX_ART_MB = 5;
 
@@ -73,6 +73,22 @@ export default function EditForm({ track }: { track: Track }) {
     router.refresh();
   }
 
+  async function onDelete() {
+    const ok = window.confirm(
+      `Delete "${track.title}" for good? This removes the track, its audio file and its art. It can't be undone.`,
+    );
+    if (!ok) return;
+    setBusy(true);
+    setMessage('Deleting…');
+    const res = await deleteContent(track.id);
+    if ('error' in res) {
+      setBusy(false);
+      return setMessage(res.error);
+    }
+    router.push('/admin/tracks');
+    router.refresh();
+  }
+
   return (
     <form onSubmit={onSubmit} className="edit-form">
       <div className="edit-art">
@@ -107,6 +123,11 @@ export default function EditForm({ track }: { track: Track }) {
       <button type="submit" disabled={busy}>{busy ? 'Working…' : 'Save changes'}</button>
       {message && <p className="notice">{message}</p>}
       <Link href={`/listen/${track.id}`} className="muted">Open the track page</Link>
+
+      <div className="danger-zone">
+        <p className="muted">Deleting removes this track and its files for good.</p>
+        <button type="button" className="danger" onClick={onDelete} disabled={busy}>Delete track</button>
+      </div>
     </form>
   );
 }

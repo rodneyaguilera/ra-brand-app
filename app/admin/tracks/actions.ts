@@ -52,3 +52,29 @@ export async function updateContent(input: {
   revalidatePath('/');
   return { ok: true };
 }
+
+// Deletes a track for good: its row, its audio file and its art file.
+export async function deleteContent(id: string): Promise<Result> {
+  if (!(await isAdmin())) return { error: 'Not allowed' };
+
+  const db = createAdminClient();
+  const { data: track, error: readErr } = await db
+    .from('content')
+    .select('storage_path, cover_path')
+    .eq('id', id)
+    .single();
+  if (readErr) return { error: readErr.message };
+
+  // Remove the row first, so a file is never left pointed to by a live track.
+  const { error } = await db.from('content').delete().eq('id', id);
+  if (error) return { error: error.message };
+
+  const audio = track?.storage_path as string | null;
+  const cover = track?.cover_path as string | null;
+  if (audio) await db.storage.from('audio').remove([audio]);
+  if (cover) await db.storage.from('covers').remove([cover]);
+
+  revalidatePath('/');
+  revalidatePath('/admin/tracks');
+  return { ok: true };
+}
